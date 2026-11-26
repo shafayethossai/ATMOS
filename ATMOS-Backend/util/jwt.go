@@ -7,9 +7,10 @@ import (
 )
 
 type CustomClaims struct {
-	UserID string `json:"user_id"` // UUID, not int
-	Name   string `json:"name"`
-	Email  string `json:"email"`
+	UserID  string `json:"user_id"` // UUID, not int
+	Name    string `json:"name"`
+	Email   string `json:"email"`
+	IsAdmin bool   `json:"is_admin"`
 	jwt.RegisteredClaims
 }
 

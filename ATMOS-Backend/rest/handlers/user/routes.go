@@ -15,6 +15,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *middlewares.Manage
 		manager.With(http.HandlerFunc(h.GoogleCallback)),
 	)
 
+	// ── Admin registration (secret-code protected) ──────────────────────────
+	mux.Handle("POST /api/auth/admin/register",
+		manager.With(http.HandlerFunc(h.AdminRegister)),
+	)
+
 	// ── Auth (public) ────────────────────────────────────────────────────────
 	mux.Handle("POST /api/auth/signup/send-otp",
 		manager.With(http.HandlerFunc(h.SignupSendOTP)),

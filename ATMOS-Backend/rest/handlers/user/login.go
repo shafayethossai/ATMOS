@@ -36,9 +36,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token, err := util.CreateJWT(h.cnf.SecretKey, util.CustomClaims{
-		UserID: user.ID,
-		Name:   user.Name,
-		Email:  user.Email,
+		UserID:  user.ID,
+		Name:    user.Name,
+		Email:   user.Email,
+		IsAdmin: user.IsAdmin,
 	})
 	if err != nil {
 		util.SendError(w, http.StatusInternalServerError, "failed to generate token")
@@ -47,10 +48,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	util.SendData(w, http.StatusOK, map[string]any{
 		"token": token,
-		"user": map[string]string{
-			"id":    user.ID,
-			"name":  user.Name,
-			"email": user.Email,
+		"user": map[string]any{
+			"id":       user.ID,
+			"name":     user.Name,
+			"email":    user.Email,
+			"is_admin": user.IsAdmin,
 		},
 	})
 }

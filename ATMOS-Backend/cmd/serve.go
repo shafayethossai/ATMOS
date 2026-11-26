@@ -8,6 +8,7 @@ import (
 	"backend/infra"
 	"backend/repo"
 	"backend/rest"
+	adminH "backend/rest/handlers/admin"
 	stationH "backend/rest/handlers/station"
 	userH "backend/rest/handlers/user"
 	"backend/rest/middlewares"
@@ -35,6 +36,7 @@ func Serve() {
 	userRepo := repo.NewUserRepo(dbCon)
 	stationRepo := repo.NewStationRepo(dbCon)
 	forecastRepo := repo.NewForecastRepo(dbCon)
+	adminRepo := repo.NewAdminRepo(dbCon)
 
 	var mlClient *util.MLClient
 	if cnf.MLApiURL != "" {
@@ -45,11 +47,13 @@ func Serve() {
 
 	userHandler := userH.NewHandler(cnf, userRepo, mw, dbCon)
 	stationHandler := stationH.NewHandler(cnf, stationRepo, forecastRepo, userRepo, mw, mlClient)
+	adminHandler := adminH.NewHandler(cnf, adminRepo, forecastRepo, mlClient, mw)
 
 	server := rest.NewServer(
 		cnf,
 		userHandler,
 		stationHandler,
+		adminHandler,
 	)
 	server.Start()
 }

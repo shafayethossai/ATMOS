@@ -24,7 +24,7 @@ export default function Login() {
       const data = await signIn(email, password)
       localStorage.setItem('token', data.token)
       localStorage.setItem('user', JSON.stringify(data.user))
-      navigate('/dashboard')
+      navigate(data.user.is_admin ? '/admin' : '/dashboard')
     } catch (err) {
       setError(err.message)
     } finally {

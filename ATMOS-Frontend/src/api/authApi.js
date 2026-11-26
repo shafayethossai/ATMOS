@@ -66,6 +66,17 @@ export function resetPassword(email, resetToken, newPassword) {
   return post('/api/auth/reset-password', { email, resetToken, newPassword })
 }
 
+// ── Admin Register ───────────────────────────────────────────────────────────
+
+/**
+ * Create an admin account using the server-side ADMIN_SECRET.
+ * Body: { name, email, password, admin_secret }
+ * Response: { token, user: { id, name, email, is_admin } }
+ */
+export function adminRegister(name, email, password, adminSecret) {
+  return post('/api/auth/admin/register', { name, email, password, admin_secret: adminSecret })
+}
+
 // ── Sign In ──────────────────────────────────────────────────────────────────
 
 /**

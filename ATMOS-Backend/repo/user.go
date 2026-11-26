@@ -43,6 +43,7 @@ type ResetToken struct {
 type UserRepo interface {
 	FindByEmail(email string) (*User, error)
 	CreateUser(name, email, hash string) (*User, error)
+	CreateAdminUser(name, email, hash string) (*User, error)
 	FindByID(id string) (*User, error)
 	UpdatePassword(userID, newHash string) error
 	UpdateProfile(userID, name, location, mlStation string) error
@@ -92,6 +93,19 @@ func (r *userRepo) CreateUser(name, email, hash string) (*User, error) {
 	err := r.db.Get(&u, `
 		INSERT INTO users (name, email, password_hash)
 		VALUES ($1, $2, $3)
+		RETURNING *`,
+		name, email, hash)
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+func (r *userRepo) CreateAdminUser(name, email, hash string) (*User, error) {
+	var u User
+	err := r.db.Get(&u, `
+		INSERT INTO users (name, email, password_hash, is_admin)
+		VALUES ($1, $2, $3, true)
 		RETURNING *`,
 		name, email, hash)
 	if err != nil {

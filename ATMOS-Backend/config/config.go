@@ -34,6 +34,8 @@ type Config struct {
 	MLApiURL    string
 	MLSensorKey string
 	MLReadKey   string
+
+	AdminSecret string
 }
 
 var configuration *Config
@@ -161,6 +163,12 @@ func loadConfig() {
 	mlSensorKey := os.Getenv("ML_SENSOR_KEY")
 	mlReadKey   := os.Getenv("ML_READ_KEY")
 
+	adminSecret := os.Getenv("ADMIN_SECRET")
+	if adminSecret == "" {
+		fmt.Println("ADMIN_SECRET is required!")
+		os.Exit(1)
+	}
+
 	configuration = &Config{
 		Version:     version,
 		ServiceName: serviceName,
@@ -187,6 +195,8 @@ func loadConfig() {
 		MLApiURL:    mlApiURL,
 		MLSensorKey: mlSensorKey,
 		MLReadKey:   mlReadKey,
+
+		AdminSecret: adminSecret,
 	}
 }
 

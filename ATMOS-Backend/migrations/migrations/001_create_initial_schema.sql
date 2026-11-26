@@ -65,8 +65,12 @@ CREATE TABLE sensor_readings (
     aqi_no2            SMALLINT
 );
 
-CREATE INDEX idx_otp_email_type        ON otp_tokens      (email, type);
-CREATE INDEX idx_readings_station_time ON sensor_readings  (station_id, recorded_at DESC);
+CREATE INDEX idx_otp_email_type        
+ON otp_tokens (email, type);
+
+
+CREATE INDEX idx_readings_station_time 
+ON sensor_readings (station_id, recorded_at DESC);
 
 INSERT INTO stations (id, name, location, lat, lng, active) VALUES
     ('UITS-01', 'UITS Campus', 'Dhaka-1212', 23.810300, 90.412500, TRUE),

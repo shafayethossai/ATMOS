@@ -482,7 +482,7 @@ https://atmos-ml-api-e8a4ameghchmhwbp.centralindia-01.azurewebsites.net
 
 ---
 
-## Phase 3 — Backend Updates (Go) — NEXT
+## ✅ Phase 3 — Backend Updates (Go) — COMPLETED
 
 ### Step 3.1 — Add ML API config
 
@@ -598,7 +598,7 @@ Protected by: `AuthenticateJWT` + `RequireAdmin` middleware.
 
 ---
 
-## Phase 4 — Frontend Updates
+## ✅ Phase 4 — Frontend Updates — COMPLETED
 
 ### Step 4.1 — User Dashboard forecast cards
 
@@ -675,32 +675,136 @@ Create `ATMOS-Frontend/src/pages/AdminDashboard.jsx`:
 
 ---
 
-## Phase 5 — Testing & Polish
+## ✅ Phase 5 — Admin Portal — COMPLETED
 
-### Step 5.1 — End-to-end test
+### Step 5.1 — JWT & Auth Updates ✅
+
+- Added `IsAdmin bool` to `CustomClaims` struct in `util/jwt.go`
+- Updated `Login` handler to include `is_admin` in JWT and response JSON
+- Created `RequireAdmin` middleware in `rest/middlewares/requireAdmin.go` — verifies JWT and checks `claims.IsAdmin`, returns 403 if false
+
+### Step 5.2 — Admin Station Table (Migration 004) ✅
+
+Created `migrations/migrations/004_add_admin_stations.sql`:
+```sql
+CREATE TABLE admin_stations (
+  id               BIGSERIAL PRIMARY KEY,
+  name             VARCHAR(100) NOT NULL,
+  device_id        VARCHAR(50)  NOT NULL UNIQUE,
+  ml_station       VARCHAR(100) NOT NULL,
+  scenario         VARCHAR(50)  NOT NULL DEFAULT 'outdoor_semi_open',
+  area_ft2         FLOAT        NOT NULL DEFAULT 2000,
+  height_ft        FLOAT        NOT NULL DEFAULT 12,
+  cadr_cfm         FLOAT        NOT NULL DEFAULT 120,
+  devices_deployed INT          NOT NULL DEFAULT 0,
+  created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+Physical dimensions (area, height, CADR) are set **once at station registration** — admins don't re-enter them per visit.
+
+### Step 5.3 — Admin Repo & Handler ✅
+
+**`repo/admin.go`** — `AdminRepo` interface + implementation:
+- `ListStations()` — returns all stations sorted by name
+- `GetStation(deviceID)` — returns one station
+- `CreateStation(input)` — inserts with RETURNING *
+- `DeleteStation(deviceID)` — removes by device_id
+- `UpdateDevicesDeployed(deviceID, count)` — updates deployed count
+
+**`rest/handlers/admin/stations.go`** — HTTP handlers:
+- `GET /api/admin/stations` — list all + current AQI from forecast cache
+- `GET /api/admin/stations/{device_id}` — station + hourly + daily forecasts
+- `POST /api/admin/stations` — register new station (called when contract signed)
+- `DELETE /api/admin/stations/{device_id}` — remove station (contract ends)
+- `PATCH /api/admin/stations/{device_id}/devices` — update deployed count
+
+All routes protected by `RequireAdmin` middleware.
+
+**Validation on `CreateStation`:**
+- `ml_station` must be one of: `Dhaka`, `Azimpur`, `Paltan`, `Tungi`
+- Invalid `scenario` defaults to `outdoor_semi_open`
+- Missing `area_ft2`/`height_ft`/`cadr_cfm` get defaults (2000/12/120)
+
+### Step 5.4 — Admin Registration (Hidden Page) ✅
+
+**Problem:** No public admin signup — admins shouldn't be created through the normal user flow.
+
+**Solution:** Hidden `/admin/register` page with a server-side secret code.
+
+- Added `ADMIN_SECRET=atmos-admin-2026` to `.env` and `config/config.go`
+- Created `POST /api/auth/admin/register` endpoint — validates `admin_secret` field against config, creates user with `is_admin=true` in one INSERT
+- Created `ATMOS-Frontend/src/pages/AdminRegister.jsx` — form with Name, Email, Password, Confirm Password, Admin Secret Code fields
+- Route added at `/admin/register` (no link to it anywhere — URL is kept private)
+- On success → JWT issued, redirected to `/admin`
+
+### Step 5.5 — Admin Frontend ✅
+
+**`src/pages/AdminDashboard.jsx`:**
+- Stat tiles: Total Stations, Devices Deployed, Above AQI 150, Above AQI 200
+- Station cards: colored AQI left border, scenario, device count, trash delete button
+- "Add Station" modal: registers new station (name, device_id, ml_station, scenario, area, height, CADR, deployed count) — appears in grid instantly
+- Delete confirmation dialog: shows station name before removing
+- Dark/light mode toggle, same `AtmosLogo`, Admin badge in header
+- Logo click → `/admin`
+
+**`src/pages/AdminStation.jsx`:**
+- Back button to `/admin`
+- Info chips: area ft², scenario, CADR/device, devices deployed
+- Current readings: PM2.5, PM10, forecast horizon, status level
+- Hourly forecast cards: **+1h, +3h, +6h only** (matches ML API output)
+- 30-day SVG chart: Y-axis AQI values color-coded by level, grid lines, day labels, min/max/current value labels
+- Device block: shows Need / Deployed / Add for both AQI ≤ 150 and AQI ≤ 100 targets
+- Deployed count is click-to-edit inline
+
+**`src/App.jsx`:**
+- `AdminRoute` guard: checks JWT + `user.is_admin` in localStorage, redirects to `/dashboard` if not admin
+- Routes: `/admin/register` (public), `/admin` (AdminRoute), `/admin/station/:device_id` (AdminRoute)
+
+**`src/pages/Login.jsx`:**
+- Post-login redirect: `navigate(data.user.is_admin ? '/admin' : '/dashboard')`
+
+---
+
+## Phase 6 — Testing & Polish
+
+### Step 6.1 — End-to-end test ⬜
 1. Send sensor reading → backend → verify ML API receives it
 2. Wait 30 min OR manually trigger sync → check forecast cache
 3. Open user dashboard → verify forecast cards show
+4. Login as admin → verify redirect to `/admin`
+5. Register station → verify it appears in admin dashboard
+6. Click station → verify hourly forecast and 30-day chart load
+7. Update devices deployed → verify it saves
 
-### Step 5.2 — Error states in frontend
+### Step 6.2 — Error states in frontend ⬜
 - ML API starting up → show "Forecast loading, please wait"
 - Stale data → show "Last updated X hours ago"
 - Location not set → show "Set your location in Profile to see forecasts"
+
+### Step 6.3 — Seed admin_stations with real data ⬜
+Once real device IDs are known, insert initial stations:
+```sql
+INSERT INTO admin_stations (name, device_id, ml_station, scenario, area_ft2, height_ft, cadr_cfm, devices_deployed)
+VALUES
+  ('Farmgate Bus Stop',    'farmgate-01',    'Dhaka',  'outdoor_semi_open', 3200, 14, 120, 4),
+  ('Motijheel Station',    'motijheel-01',   'Paltan', 'outdoor_semi_open', 2800, 12, 120, 5);
+```
 
 ---
 
 ## Step-by-Step Order
 
 ```
-[✅] 1. Run notebook on Colab → bundle.joblib + serve.py + requirements.txt
-[✅] 2. Upload bundle.joblib to Google Drive (too large for GitHub)
-[✅] 3. Create ATMOS-ML-API/ folder with serve.py, requirements.txt, Procfile, Dockerfile
-[✅] 4. Create GitHub repo: github.com/shafayethossai/atmos-ml-api
-[✅] 5. Sign up for Azure for Students ($100 free, student email only)
-[✅] 6. Create Azure App Service (Central India, B1, 1.75GB RAM)
-[✅] 7. Set up GitHub Actions (deploy.yml) for auto-deploy on push
-[✅] 8. Add secrets to GitHub (Azure publish profile + API keys)
-[✅] 9. Fix DailyForecasterCity class missing from serve.py
+[✅] 1.  Run notebook on Colab → bundle.joblib + serve.py + requirements.txt
+[✅] 2.  Upload bundle.joblib to Google Drive (too large for GitHub)
+[✅] 3.  Create ATMOS-ML-API/ folder with serve.py, requirements.txt, Procfile, Dockerfile
+[✅] 4.  Create GitHub repo: github.com/shafayethossai/atmos-ml-api
+[✅] 5.  Sign up for Azure for Students ($100 free, student email only)
+[✅] 6.  Create Azure App Service (Central India, B1, 1.75GB RAM)
+[✅] 7.  Set up GitHub Actions (deploy.yml) for auto-deploy on push
+[✅] 8.  Add secrets to GitHub (Azure publish profile + API keys)
+[✅] 9.  Fix DailyForecasterCity class missing from serve.py
 [✅] 10. Verify ML API live → /healthz returns ok:true
 [✅] 11. Add ML_API_URL + keys to backend .env
 [✅] 12. Update ingest.go to forward readings to ML API
@@ -708,11 +812,21 @@ Create `ATMOS-Frontend/src/pages/AdminDashboard.jsx`:
 [✅] 14. Add ml_sync.go background job (30 min fetch)
 [✅] 15. Add /api/forecast/hourly and /api/forecast/daily endpoints
 [✅] 16. Create util/location.go (area → ML station mapping)
-[ ] 17. Update Dashboard.jsx with forecast cards
-[ ] 18. Update Profile.jsx with location dropdown
-[ ] 19. Add /api/admin/* endpoints + RequireAdmin middleware
-[ ] 20. Create AdminDashboard.jsx page
-[ ] 21. End-to-end test
+[✅] 17. Update Dashboard.jsx with forecast cards (+1h/+3h/+6h + 30-day chart)
+[✅] 18. Update Profile.jsx with Dhaka neighborhood location dropdown
+[✅] 19. Add IsAdmin to JWT + CustomClaims + RequireAdmin middleware
+[✅] 20. Create migration 004 (admin_stations table)
+[✅] 21. Create AdminRepo + admin CRUD handlers (list/get/create/delete/update)
+[✅] 22. Register all /api/admin/* routes behind RequireAdmin
+[✅] 23. Add ADMIN_SECRET to .env + config (hidden admin registration)
+[✅] 24. Create POST /api/auth/admin/register endpoint
+[✅] 25. Create AdminRegister.jsx at /admin/register (hidden URL + secret code)
+[✅] 26. Create AdminDashboard.jsx (station grid, stats, Add Station modal, delete)
+[✅] 27. Create AdminStation.jsx (hourly +1h/+3h/+6h, 30-day chart, device calc)
+[✅] 28. Update Login.jsx to redirect admin → /admin, user → /dashboard
+[✅] 29. Add AdminRoute guard + /admin routes to App.jsx
+[ ] 30. End-to-end test (sensor → ML API → cache → admin dashboard)
+[ ] 31. Seed admin_stations table with real station data
 ```
 
 ---
@@ -753,10 +867,17 @@ Frontend shows forecast labeled "Bashundhara"
 ```
 
 ### Admin access
-Set `is_admin = true` directly in PostgreSQL:
+Admins are created via the **hidden registration page** (not public signup):
+1. Go to `/admin/register` (URL is not linked anywhere)
+2. Fill in name, email, password
+3. Enter Admin Secret Code: `atmos-admin-2026` (from `.env`)
+4. Account is created with `is_admin = true` and redirected to `/admin`
+
+Or directly in PostgreSQL (for existing accounts):
 ```sql
 UPDATE users SET is_admin = true WHERE email = 'admin@example.com';
 ```
+Then sign out and sign back in (JWT is re-issued at login time).
 
 ---
 
@@ -766,20 +887,35 @@ UPDATE users SET is_admin = true WHERE email = 'admin@example.com';
 |---|---|---|
 | `ATMOS-ML-API/serve.py` | Created (with DailyForecasterCity fix) | ✅ Done |
 | `ATMOS-ML-API/requirements.txt` | Created | ✅ Done |
-| `ATMOS-ML-API/Procfile` | Created | ✅ Done |
 | `ATMOS-ML-API/Dockerfile` | Created | ✅ Done |
-| `ATMOS-ML-API/.github/workflows/deploy.yml` | Created | ✅ Done |
-| `ATMOS-Backend/.env` | Add ML vars | ⬜ Next |
-| `ATMOS-Backend/config/config.go` | Add ML config | ⬜ Next |
-| `ATMOS-Backend/rest/handlers/station/ingest.go` | Forward to ML | ⬜ Next |
-| `ATMOS-Backend/migrations/003_add_forecast_cache.sql` | Create | ⬜ Next |
-| `ATMOS-Backend/util/ml_sync.go` | Create | ⬜ Next |
-| `ATMOS-Backend/util/location.go` | Create | ⬜ Next |
-| `ATMOS-Backend/rest/handlers/station/forecast.go` | Create | ⬜ Next |
-| `ATMOS-Backend/rest/handlers/admin/handler.go` | Create | ⬜ Next |
-| `ATMOS-Frontend/src/pages/Dashboard.jsx` | Add forecast cards | ⬜ Next |
-| `ATMOS-Frontend/src/pages/Profile.jsx` | Location dropdown | ⬜ Next |
-| `ATMOS-Frontend/src/pages/AdminDashboard.jsx` | Create | ⬜ Next |
+| `ATMOS-ML-API/.github/workflows/deploy.yml` | Created (SHA tagging) | ✅ Done |
+| `ATMOS-Backend/.env` | ML vars + ADMIN_SECRET added | ✅ Done |
+| `ATMOS-Backend/config/config.go` | ML config + AdminSecret field | ✅ Done |
+| `ATMOS-Backend/util/jwt.go` | Added IsAdmin to CustomClaims | ✅ Done |
+| `ATMOS-Backend/rest/middlewares/requireAdmin.go` | Created | ✅ Done |
+| `ATMOS-Backend/rest/handlers/user/login.go` | Include is_admin in JWT + response | ✅ Done |
+| `ATMOS-Backend/rest/handlers/user/admin_register.go` | Created (secret-code admin signup) | ✅ Done |
+| `ATMOS-Backend/rest/handlers/user/routes.go` | Added POST /api/auth/admin/register | ✅ Done |
+| `ATMOS-Backend/rest/handlers/station/ingest.go` | Forward readings to ML API | ✅ Done |
+| `ATMOS-Backend/migrations/003_add_forecast_cache.sql` | Forecast cache + is_admin + ml_station | ✅ Done |
+| `ATMOS-Backend/migrations/004_add_admin_stations.sql` | admin_stations table | ✅ Done |
+| `ATMOS-Backend/util/ml_sync.go` | 30-min background forecast sync | ✅ Done |
+| `ATMOS-Backend/util/location.go` | Dhaka neighborhood → ML station mapping | ✅ Done |
+| `ATMOS-Backend/repo/admin.go` | AdminRepo interface + implementation | ✅ Done |
+| `ATMOS-Backend/rest/handlers/admin/handler.go` | Admin handler struct | ✅ Done |
+| `ATMOS-Backend/rest/handlers/admin/stations.go` | List/Get/Create/Delete/UpdateDevices | ✅ Done |
+| `ATMOS-Backend/rest/handlers/admin/routes.go` | All /api/admin/* routes | ✅ Done |
+| `ATMOS-Backend/rest/server.go` | Added adminHandler registration | ✅ Done |
+| `ATMOS-Backend/cmd/serve.go` | Wired adminRepo + adminHandler | ✅ Done |
+| `ATMOS-Frontend/src/api/authApi.js` | Added adminRegister() | ✅ Done |
+| `ATMOS-Frontend/src/api/adminApi.js` | Created (all admin API calls) | ✅ Done |
+| `ATMOS-Frontend/src/pages/Dashboard.jsx` | Forecast cards (+1h/+3h/+6h + 30-day) | ✅ Done |
+| `ATMOS-Frontend/src/pages/Profile.jsx` | Dhaka neighborhood dropdown | ✅ Done |
+| `ATMOS-Frontend/src/pages/Login.jsx` | Admin redirect after login | ✅ Done |
+| `ATMOS-Frontend/src/pages/AdminRegister.jsx` | Created (hidden admin signup) | ✅ Done |
+| `ATMOS-Frontend/src/pages/AdminDashboard.jsx` | Station grid, stats, Add/Delete modal | ✅ Done |
+| `ATMOS-Frontend/src/pages/AdminStation.jsx` | Detail view, forecasts, device calc | ✅ Done |
+| `ATMOS-Frontend/src/App.jsx` | AdminRoute + all admin routes | ✅ Done |
 
 
 
@@ -972,7 +1108,7 @@ def daily_ep(device_id, location, days, x_api_key=Header(default='')):
 
 ---
 
-### Current State After Today
+### Current State After Session (2026-10-19)
 
 - ✅ All ML API bugs fixed and deployed (commit `1f4ab9a` on `shafayethossai/atmos-ml-api`)
 - ✅ Deploy pipeline fixed (SHA tags, no more stale image caching)
@@ -981,21 +1117,68 @@ def daily_ep(device_id, location, days, x_api_key=Header(default='')):
 
 ---
 
+## 📋 Session Log — 2026-11-02 (Admin Portal Session)
+
+### What We Built
+
+#### 1. JWT & Admin Auth
+
+- Added `IsAdmin bool` to `CustomClaims` in `util/jwt.go`
+- `Login` handler now encodes `is_admin` in JWT and returns it in response
+- Created `RequireAdmin` middleware — checks `claims.IsAdmin`, returns 403 if false
+- `Login.jsx` now redirects: `is_admin=true` → `/admin`, else → `/dashboard`
+
+#### 2. Admin Station Table (Migration 004)
+
+New table `admin_stations` stores physical station info set once at contract time:
+- `name`, `device_id` (unique), `ml_station`, `scenario`
+- `area_ft2`, `height_ft`, `cadr_cfm` — physical dimensions (not re-entered per visit)
+- `devices_deployed` — updated by admin as they deploy hardware
+
+#### 3. Admin Backend (Go)
+
+Full CRUD for admin stations:
+- `repo/admin.go` — `AdminRepo` interface with List/Get/Create/Delete/UpdateDevicesDeployed
+- `rest/handlers/admin/stations.go` — 5 handlers all behind `RequireAdmin`
+- `rest/handlers/admin/routes.go` — all routes registered
+- `rest/server.go` + `cmd/serve.go` — admin handler wired up
+
+#### 4. Admin Registration (Hidden Page with Secret Code)
+
+**Why:** No public admin signup — admins shouldn't enter through normal user flow.
+
+- `ADMIN_SECRET=atmos-admin-2026` added to `.env` and `config/config.go`
+- `POST /api/auth/admin/register` — validates secret, creates user with `is_admin=true`
+- `AdminRegister.jsx` at route `/admin/register` (hidden URL, not linked anywhere)
+
+#### 5. Admin Frontend
+
+Three new pages:
+- **`AdminRegister.jsx`** — name, email, password, admin secret code form
+- **`AdminDashboard.jsx`** — station grid with stats, "Add Station" modal, delete confirmation, dark/light toggle
+- **`AdminStation.jsx`** — station detail: current readings, hourly forecast (+1h/+3h/+6h only), 30-day chart with Y-axis AQI labels, device requirement calculator
+
+Key design decisions:
+- Hourly forecast only shows **+1h, +3h, +6h** (what the ML API actually provides — removed +12h, +24h)
+- 30-day chart has Y-axis AQI values color-coded by AQI level (green=good, yellow=moderate, orange=USG, red=unhealthy, purple=very unhealthy)
+- Station physical dimensions are set at registration, not re-entered by admin
+- `AdminRoute` guard in `App.jsx` checks `user.is_admin` from localStorage
+
+---
+
+### Current State After Session (2026-11-02)
+
+- ✅ Phases 1, 2, 3, 4, 5 all complete (ML API + backend integration + user dashboard + admin portal)
+- ✅ All 29 implementation steps done
+- ⬜ Step 30: End-to-end test with real sensor data
+- ⬜ Step 31: Seed `admin_stations` table with real device IDs once hardware is ready
+
 ### Where to Start Next Session
 
-**Start Phase 3 — Backend Integration (Step 11 in the checklist):**
-
-1. Add to `ATMOS-Backend/.env`:
-   ```
-   ML_API_URL=https://atmos-ml-api-e8a4ameghchmhwbp.centralindia-01.azurewebsites.net
-   ML_SENSOR_KEY=atmos-sensor-key-2026
-   ML_READ_KEY=atmos-read-key-2026
-   ```
-2. Add ML config fields to `ATMOS-Backend/config/config.go`
-3. Update `ingest.go` to forward readings to ML API after saving to PostgreSQL
-4. Create `migrations/003_add_forecast_cache.sql`
-5. Create `util/ml_sync.go` background job (30 min fetch)
-6. Add forecast endpoints to Go backend
+1. **Run the backend** — restart so new routes and config are live
+2. **Create admin account** — go to `/admin/register`, enter secret `atmos-admin-2026`
+3. **Test full flow** — add a station, click it, verify hourly + daily forecast loads from cache
+4. **Seed real stations** — once real device IDs are known, INSERT into `admin_stations`
 
 **Repos:**
 - Main project: `shafayethossai/ATMOS` (frontend + backend)
