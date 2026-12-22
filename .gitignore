@@ -1,56 +1,31 @@
 # ============================================================
-# ATMOS PROJECT — CENTRAL GITIGNORE
+# ATMOS PROJECT — GITIGNORE
 # ============================================================
-# BACKEND   → ATMOS-Backend/
-# FRONTEND  → ATMOS-Frontend/
-# ML API    → ATMOS-ML-API/
-# GENERAL   → applies to all parts
-# ============================================================
-
 
 # ── BACKEND ─────────────────────────────────────────────────
 ATMOS-Backend/.env
-ATMOS-Backend/*.exe
-ATMOS-Backend/*.test
 ATMOS-Backend/atmos-backend
-ATMOS-Backend/tmp/
 
-
-# ── FRONTEND ─────────────────────────────────────────────────
+# ── FRONTEND ────────────────────────────────────────────────
 ATMOS-Frontend/.env
-ATMOS-Frontend/.env.local
-ATMOS-Frontend/.env.production
 ATMOS-Frontend/node_modules/
 ATMOS-Frontend/dist/
 ATMOS-Frontend/.vite/
 
+# ── ML MODEL NOTEBOOK ───────────────────────────────────────
+ML\ Model/*.db
+ML\ Model/__pycache__/
+ML\ Model/*.pyc
 
-# ── ML API ───────────────────────────────────────────────────
-ATMOS-ML-API/.env
-ATMOS-ML-API/atmos_bundle/
-ATMOS-ML-API/atmos_live.db
-ATMOS-ML-API/__pycache__/
-ATMOS-ML-API/*.pyc
-ATMOS-ML-API/*.pyo
-ATMOS-ML-API/.env.*
-ATMOS-ML-API/*.PublishSettings
-
-
-# ── GENERAL ──────────────────────────────────────────────────
+# ── GENERAL ─────────────────────────────────────────────────
 .DS_Store
-Thumbs.db
 *.log
-*.tmp
 .env
 .env.*
+!.env.example
 
-# Claude Code private files
+# Private local files
 CLAUDE.md
 FRONTEND.md
 BACKEND.md
 atmos_main.ino
-
-# ML Model notebook outputs (large files)
-ML\ Model/*.db
-ML\ Model/__pycache__/
-ML\ Model/*.pyc
