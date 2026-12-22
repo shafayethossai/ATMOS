@@ -108,7 +108,9 @@ func (h *Handler) IngestReading(w http.ResponseWriter, r *http.Request) {
 	if h.mlClient != nil {
 		go func() {
 			payload := util.MLReadingPayload{
-				DeviceID:   reading.DeviceID,
+				// ML sync and forecast handlers read forecasts for "device1",
+				// so live readings must be stored in the ML API under the same ID.
+				DeviceID:   "device1",
 				Location:   util.StationToMLStation(reading.StationID),
 				ObservedAt: time.Now().UTC().Format(time.RFC3339),
 				PM25:       reading.PM25,

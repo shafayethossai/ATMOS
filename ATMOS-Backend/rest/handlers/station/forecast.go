@@ -8,8 +8,15 @@ import (
 	"backend/util"
 )
 
+// GetHourlyForecast is built from live device readings, which the ML API stores
+// under the device station's ML location — so it follows the station, not the
+// user's profile area (unlike the daily forecast).
 func (h *Handler) GetHourlyForecast(w http.ResponseWriter, r *http.Request) {
-	mlStation := h.resolveMLStation(r)
+	stationID := r.URL.Query().Get("station")
+	if stationID == "" {
+		stationID = "UITS-01"
+	}
+	mlStation := util.StationToMLStation(stationID)
 
 	payload, err := h.forecastRepo.GetLatestHourlyForecast("device1", mlStation)
 	if err != nil {

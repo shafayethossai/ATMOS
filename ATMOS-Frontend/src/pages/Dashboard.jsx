@@ -64,6 +64,7 @@ function fmtDate(s) {
 }
 
 function DailyForecastChart({ forecast }) {
+  const [showAll, setShowAll] = useState(false)
   const n = forecast.length
   if (n < 2) return null
 
@@ -125,7 +126,7 @@ function DailyForecastChart({ forecast }) {
       </svg>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <tbody>
-          {forecast.slice(0, 7).map((d, i) => {
+          {(showAll ? forecast : forecast.slice(0, 7)).map((d, i) => {
             const lvl   = aqiLevelName(d.aqi)
             const lc    = AQI_LEVELS[lvl]
             const short = lvl === 'Sensitive Groups' ? 'USG' : lvl === 'Very Unhealthy' ? 'V.Unhealthy' : lvl
@@ -148,11 +149,20 @@ function DailyForecastChart({ forecast }) {
               </tr>
             )
           })}
-          <tr>
-            <td colSpan={4} style={{ textAlign: 'center', padding: '6px 0', fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)', letterSpacing: '.05em' }}>
-              + {forecast.length - 7} MORE DAYS
-            </td>
-          </tr>
+          {forecast.length > 7 && (
+            <tr>
+              <td colSpan={4} style={{ textAlign: 'center', padding: '6px 0' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAll(v => !v)}
+                  aria-expanded={showAll}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 8px', fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)', letterSpacing: '.05em' }}
+                >
+                  {showAll ? 'SHOW LESS' : `+ ${forecast.length - 7} MORE DAYS`}
+                </button>
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </>
@@ -251,7 +261,7 @@ export default function Dashboard() {
               <MetricCard label="SENSORS"      value={sensors.length}
                 sub={aboveSafe > 0 ? `${aboveSafe} above safe limit` : 'All within safe limits'}
                 accent={aboveSafe > 0 ? 'var(--sensor-alert)' : undefined} />
-              <MetricCard label="DATA POINTS"  value="20" sub="Last 60 min · 3 min intervals" />
+              <MetricCard label="DATA POINTS"  value={history.length} sub="Last 60 min" />
             </div>
 
             {/* ── Before Purification ── */}
@@ -565,7 +575,8 @@ export default function Dashboard() {
                     Critical Pollutant:&nbsp;
                     <span style={{ color: cfg.textVar, fontWeight: 700 }}>{criticalPollutant}</span>
                     {subIndices && (
-                      <span style={{ color: 'var(--text-3)' }}>&nbsp;({subIndices[criticalPollutant]} sub-index)</span>
+                      // backend sends "PM2.5"/"O3"; sub_indices keys are "pm25"/"o3"
+                      <span style={{ color: 'var(--text-3)' }}>&nbsp;({subIndices[criticalPollutant.toLowerCase().replace('.', '')]} sub-index)</span>
                     )}
                   </span>
                 </div>
