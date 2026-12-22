@@ -4,15 +4,111 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 
 	"backend/repo"
 	"backend/util"
 )
 
+func hourlyHasCurrent(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var fc map[string]any
+	if json.Unmarshal(raw, &fc) != nil {
+		return false
+	}
+	cur, ok := fc["current"].(map[string]any)
+	if !ok || cur == nil {
+		return false
+	}
+	_, hasAQI := cur["aqi"].(float64)
+	return hasAQI
+}
+
+func hourlyIsOK(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var obj struct {
+		Status string `json:"status"`
+	}
+	return json.Unmarshal(raw, &obj) == nil && obj.Status == "ok"
+}
+
+func dailyHasForecast(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var obj struct {
+		Forecast []json.RawMessage `json:"forecast"`
+	}
+	return json.Unmarshal(raw, &obj) == nil && len(obj.Forecast) > 0
+}
+
+// resolveStationHourly returns the best available hourly forecast for a station,
+// preferring the station's own device_id (cache → live ML API) and falling back
+// to "device1" for the same ml_station if the device has no history yet.
+func (h *Handler) resolveStationHourly(deviceID, mlStation string) (json.RawMessage, string) {
+	if cached, err := h.forecastRepo.GetLatestHourlyForecast(deviceID, mlStation); err == nil && hourlyIsOK(cached) {
+		return cached, deviceID
+	}
+	if h.mlClient != nil {
+		if live, err := h.mlClient.FetchHourly(deviceID, mlStation); err == nil {
+			_ = h.forecastRepo.UpsertHourlyForecast(deviceID, mlStation, live)
+			if hourlyIsOK(live) || hourlyHasCurrent(live) {
+				return live, deviceID
+			}
+		}
+	}
+	if deviceID != "device1" {
+		if cached, err := h.forecastRepo.GetLatestHourlyForecast("device1", mlStation); err == nil && hourlyIsOK(cached) {
+			return cached, "device1"
+		}
+		if h.mlClient != nil {
+			if live, err := h.mlClient.FetchHourly("device1", mlStation); err == nil {
+				_ = h.forecastRepo.UpsertHourlyForecast("device1", mlStation, live)
+				return live, "device1"
+			}
+		}
+	}
+	cached, _ := h.forecastRepo.GetLatestHourlyForecast(deviceID, mlStation)
+	return cached, deviceID
+}
+
+func (h *Handler) resolveStationDaily(deviceID, mlStation string) json.RawMessage {
+	if cached, err := h.forecastRepo.GetLatestDailyForecast(deviceID, mlStation); err == nil && dailyHasForecast(cached) {
+		return cached
+	}
+	if h.mlClient != nil {
+		if live, err := h.mlClient.FetchDaily(deviceID, mlStation, 30); err == nil {
+			_ = h.forecastRepo.UpsertDailyForecast(deviceID, mlStation, live)
+			if dailyHasForecast(live) {
+				return live
+			}
+		}
+	}
+	if deviceID != "device1" {
+		if cached, err := h.forecastRepo.GetLatestDailyForecast("device1", mlStation); err == nil && dailyHasForecast(cached) {
+			return cached
+		}
+		if h.mlClient != nil {
+			if live, err := h.mlClient.FetchDaily("device1", mlStation, 30); err == nil {
+				_ = h.forecastRepo.UpsertDailyForecast("device1", mlStation, live)
+				return live
+			}
+		}
+	}
+	cached, _ := h.forecastRepo.GetLatestDailyForecast(deviceID, mlStation)
+	return cached
+}
+
 // GET /api/admin/stations
-// Returns all admin stations with latest cached AQI from forecast.
+// Returns all admin stations with latest AQI from forecast cache / live ML API.
 func (h *Handler) ListStations(w http.ResponseWriter, r *http.Request) {
 	stations, err := h.adminRepo.ListStations()
 	if err != nil {
@@ -48,9 +144,8 @@ func (h *Handler) ListStations(w http.ResponseWriter, r *http.Request) {
 			DevicesDeployed: s.DevicesDeployed,
 		}
 
-		// Try to get latest AQI from hourly forecast cache.
-		payload, err := h.forecastRepo.GetLatestHourlyForecast(s.DeviceID, s.MLStation)
-		if err == nil && payload != nil {
+		payload, _ := h.resolveStationHourly(s.DeviceID, s.MLStation)
+		if payload != nil {
 			var fc map[string]any
 			if json.Unmarshal(payload, &fc) == nil {
 				if cur, ok := fc["current"].(map[string]any); ok {
@@ -72,7 +167,7 @@ func (h *Handler) ListStations(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /api/admin/stations/{device_id}
-// Returns station detail with latest hourly + daily forecasts.
+// Returns station detail with latest hourly + daily forecasts and real ML device requirements.
 func (h *Handler) GetStation(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("device_id")
 	if deviceID == "" {
@@ -90,23 +185,125 @@ func (h *Handler) GetStation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hourly, _ := h.forecastRepo.GetLatestHourlyForecast(station.DeviceID, station.MLStation)
-	daily, _ := h.forecastRepo.GetLatestDailyForecast(station.DeviceID, station.MLStation)
+	hourly, effectiveDeviceID := h.resolveStationHourly(station.DeviceID, station.MLStation)
+	daily := h.resolveStationDaily(station.DeviceID, station.MLStation)
 
-	var hourlyData any
-	var dailyData any
+	var req150Raw, req100Raw json.RawMessage
+	if h.mlClient != nil {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			res, mlErr := h.mlClient.FetchDeviceRequirement(
+				effectiveDeviceID, station.MLStation, station.Scenario,
+				150, 24, station.AreaFt2, station.HeightFt, station.CadrCfm,
+			)
+			if mlErr != nil {
+				log.Printf("admin: device-requirement(150) %s/%s: %v", effectiveDeviceID, station.MLStation, mlErr)
+				return
+			}
+			req150Raw = res
+		}()
+		go func() {
+			defer wg.Done()
+			res, mlErr := h.mlClient.FetchDeviceRequirement(
+				effectiveDeviceID, station.MLStation, station.Scenario,
+				100, 24, station.AreaFt2, station.HeightFt, station.CadrCfm,
+			)
+			if mlErr != nil {
+				log.Printf("admin: device-requirement(100) %s/%s: %v", effectiveDeviceID, station.MLStation, mlErr)
+				return
+			}
+			req100Raw = res
+		}()
+		wg.Wait()
+	}
+
+	var hourlyData, dailyData, req150Data, req100Data any
 	if hourly != nil {
 		json.Unmarshal(hourly, &hourlyData) //nolint:errcheck
 	}
 	if daily != nil {
 		json.Unmarshal(daily, &dailyData) //nolint:errcheck
 	}
+	if req150Raw != nil {
+		json.Unmarshal(req150Raw, &req150Data) //nolint:errcheck
+	}
+	if req100Raw != nil {
+		json.Unmarshal(req100Raw, &req100Data) //nolint:errcheck
+	}
 
 	util.SendData(w, http.StatusOK, map[string]any{
-		"station":         station,
-		"hourly_forecast": hourlyData,
-		"daily_forecast":  dailyData,
+		"station":                station,
+		"hourly_forecast":        hourlyData,
+		"daily_forecast":         dailyData,
+		"device_requirement_150": req150Data,
+		"device_requirement_100": req100Data,
 	})
+}
+
+// GET /api/admin/stations/{device_id}/device-requirement
+// Calls the ML API /api/v1/device-requirement directly for a station.
+func (h *Handler) GetDeviceRequirement(w http.ResponseWriter, r *http.Request) {
+	if h.mlClient == nil {
+		util.SendError(w, http.StatusServiceUnavailable, "ML API is not configured")
+		return
+	}
+	deviceID := r.PathValue("device_id")
+	if deviceID == "" {
+		util.SendError(w, http.StatusBadRequest, "device_id required")
+		return
+	}
+
+	station, err := h.adminRepo.GetStation(deviceID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			util.SendError(w, http.StatusNotFound, "station not found")
+			return
+		}
+		util.SendError(w, http.StatusInternalServerError, "failed to get station")
+		return
+	}
+
+	q := r.URL.Query()
+	targetAQI := 150
+	if v, err := strconv.Atoi(q.Get("target_aqi")); err == nil && v > 0 {
+		targetAQI = v
+	}
+	hours := 24.0
+	if v, err := strconv.ParseFloat(q.Get("hours"), 64); err == nil && v > 0 {
+		hours = v
+	}
+	scenario := station.Scenario
+	if s := q.Get("scenario"); validScenarios[s] {
+		scenario = s
+	}
+	areaFt2 := station.AreaFt2
+	if v, err := strconv.ParseFloat(q.Get("area_ft2"), 64); err == nil && v > 0 {
+		areaFt2 = v
+	}
+	heightFt := station.HeightFt
+	if v, err := strconv.ParseFloat(q.Get("height_ft"), 64); err == nil && v > 0 {
+		heightFt = v
+	}
+	cadrCfm := station.CadrCfm
+	if v, err := strconv.ParseFloat(q.Get("cadr_cfm"), 64); err == nil && v > 0 {
+		cadrCfm = v
+	}
+
+	_, effectiveDeviceID := h.resolveStationHourly(station.DeviceID, station.MLStation)
+	payload, err := h.mlClient.FetchDeviceRequirement(
+		effectiveDeviceID, station.MLStation, scenario,
+		targetAQI, hours, areaFt2, heightFt, cadrCfm,
+	)
+	if err != nil {
+		util.SendError(w, http.StatusBadGateway, "failed to fetch device requirement from ML API")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write(payload) //nolint:errcheck
 }
 
 // PATCH /api/admin/stations/{device_id}/devices

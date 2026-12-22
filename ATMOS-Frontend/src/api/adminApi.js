@@ -16,6 +16,14 @@ export async function getAdminStation(deviceId) {
   return res.json()
 }
 
+export async function getStationDeviceRequirement(deviceId, params = {}) {
+  const qs = new URLSearchParams(params).toString()
+  const url = `${BASE}/api/admin/stations/${deviceId}/device-requirement${qs ? `?${qs}` : ''}`
+  const res = await fetch(url, { headers: authHeaders() })
+  if (!res.ok) throw new Error('Failed to fetch device requirement')
+  return res.json()
+}
+
 export async function updateDevicesDeployed(deviceId, count) {
   const res = await fetch(`${BASE}/api/admin/stations/${deviceId}/devices`, {
     method: 'PATCH',

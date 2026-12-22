@@ -105,15 +105,13 @@ function UserMenu() {
 }
 
 export function Navbar({ isLoading, lastUpdated, onRefresh, station }) {
-  const { theme, setTheme } = useTheme()
+  const { theme, isDark, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [, tick] = useState(0)
   useEffect(() => {
     const id = setInterval(() => tick(n => n + 1), 1000)
     return () => clearInterval(id)
   }, [])
-
-  const nextTheme = theme === 'dark' ? 'light' : 'dark'
 
   return (
     <header style={{
@@ -172,7 +170,8 @@ export function Navbar({ isLoading, lastUpdated, onRefresh, station }) {
       {/* Right: theme toggle + user */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <button
-          onClick={() => setTheme(nextTheme)}
+          type="button"
+          onClick={toggleTheme}
           title={`Theme: ${theme}`}
           style={{
             background: 'var(--surface-2)', border: '1px solid var(--border)',
@@ -180,7 +179,7 @@ export function Navbar({ isLoading, lastUpdated, onRefresh, station }) {
             color: 'var(--text-2)', display: 'flex', alignItems: 'center',
           }}
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <UserMenu />
       </div>

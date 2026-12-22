@@ -233,7 +233,9 @@ export default function Dashboard() {
   const [hourly, setHourly] = useState(null)
   const [daily,  setDaily]  = useState(null)
   useEffect(() => {
-    getHourlyForecast().then(setHourly).catch(() => {})
+    getHourlyForecast(activeStation?.id).then(setHourly).catch(() => {})
+  }, [activeStation?.id])
+  useEffect(() => {
     getDailyForecast().then(setDaily).catch(() => {})
   }, [])
 

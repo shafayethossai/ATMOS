@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -64,15 +66,47 @@ func (c *MLClient) ForwardReading(payload MLReadingPayload) error {
 }
 
 func (c *MLClient) FetchHourly(deviceID, mlStation string) (json.RawMessage, error) {
-	url := fmt.Sprintf("%s/api/v1/forecast/hourly?device_id=%s&location=%s",
-		c.baseURL, deviceID, mlStation)
-	return c.get(url, c.readKey)
+	q := url.Values{}
+	q.Set("device_id", deviceID)
+	q.Set("location", mlStation)
+	return c.get(c.baseURL+"/api/v1/forecast/hourly?"+q.Encode(), c.readKey)
 }
 
 func (c *MLClient) FetchDaily(deviceID, mlStation string, days int) (json.RawMessage, error) {
-	url := fmt.Sprintf("%s/api/v1/forecast/daily?device_id=%s&location=%s&days=%d",
-		c.baseURL, deviceID, mlStation, days)
-	return c.get(url, c.readKey)
+	q := url.Values{}
+	q.Set("device_id", deviceID)
+	q.Set("location", mlStation)
+	q.Set("days", strconv.Itoa(days))
+	return c.get(c.baseURL+"/api/v1/forecast/daily?"+q.Encode(), c.readKey)
+}
+
+func (c *MLClient) FetchDeviceRequirement(
+	deviceID, mlStation, scenario string,
+	targetAQI int,
+	hours, areaFt2, heightFt, cadrCfm float64,
+) (json.RawMessage, error) {
+	q := url.Values{}
+	q.Set("device_id", deviceID)
+	q.Set("location", mlStation)
+	if scenario != "" {
+		q.Set("scenario", scenario)
+	}
+	if targetAQI > 0 {
+		q.Set("target_aqi", strconv.Itoa(targetAQI))
+	}
+	if hours > 0 {
+		q.Set("hours", strconv.FormatFloat(hours, 'f', -1, 64))
+	}
+	if areaFt2 > 0 {
+		q.Set("area_ft2", strconv.FormatFloat(areaFt2, 'f', -1, 64))
+	}
+	if heightFt > 0 {
+		q.Set("height_ft", strconv.FormatFloat(heightFt, 'f', -1, 64))
+	}
+	if cadrCfm > 0 {
+		q.Set("cadr_cfm", strconv.FormatFloat(cadrCfm, 'f', -1, 64))
+	}
+	return c.get(c.baseURL+"/api/v1/device-requirement?"+q.Encode(), c.readKey)
 }
 
 func (c *MLClient) get(url, apiKey string) (json.RawMessage, error) {

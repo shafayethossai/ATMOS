@@ -193,7 +193,7 @@ function ConfirmDelete({ station, onCancel, onConfirm, deleting }) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
-  const { theme, setTheme } = useTheme()
+  const { isDark, toggleTheme } = useTheme()
   const [stations, setStations] = useState([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
@@ -272,8 +272,8 @@ export default function AdminDashboard() {
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', background: 'rgba(99,102,241,0.1)', color: '#6366f1', padding: '3px 9px', borderRadius: 20, marginLeft: 4 }}>Admin</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button style={S.iconBtn} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          <button type="button" style={S.iconBtn} onClick={toggleTheme} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button style={{ ...S.iconBtn, fontSize: 12, padding: '6px 12px' }}
             onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('user'); navigate('/login') }}>

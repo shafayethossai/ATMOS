@@ -41,7 +41,7 @@ func Serve() {
 	var mlClient *util.MLClient
 	if cnf.MLApiURL != "" {
 		mlClient = util.NewMLClient(cnf.MLApiURL, cnf.MLSensorKey, cnf.MLReadKey)
-		util.StartMLSync(mlClient, forecastRepo)
+		util.StartMLSync(mlClient, forecastRepo, adminRepo)
 		fmt.Println("✅ ML API integration enabled:", cnf.MLApiURL)
 	}
 

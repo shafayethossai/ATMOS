@@ -77,7 +77,7 @@ function ProfileInput({ label, ...props }) {
 
 export default function Profile() {
   const navigate            = useNavigate()
-  const { theme, setTheme } = useTheme()
+  const { isDark, toggleTheme } = useTheme()
   const fileRef             = useRef(null)
 
   const [email, setEmail]         = useState('')
@@ -152,8 +152,6 @@ export default function Profile() {
     }
   }
 
-  const nextTheme = theme === 'dark' ? 'light' : 'dark'
-
   const initials = name ? name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'SU'
   const mlStation = getMLStation(location)
 
@@ -185,12 +183,12 @@ export default function Profile() {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => setTheme(nextTheme)} style={{
+          <button type="button" onClick={toggleTheme} style={{
             background: 'var(--surface-2)', border: '1px solid var(--border)',
             borderRadius: 8, padding: '7px 8px', cursor: 'pointer', color: 'var(--text-2)',
             display: 'flex', alignItems: 'center',
           }}>
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button onClick={() => navigate('/dashboard')} style={{
             display: 'flex', alignItems: 'center', gap: 6,

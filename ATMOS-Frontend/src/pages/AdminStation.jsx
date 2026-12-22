@@ -66,12 +66,13 @@ function DailyChart({ forecast }) {
   )
 }
 
-function DeviceBlock({ label, badgeColor, badgeBg, need, needMax, have, targetAqi, onUpdate }) {
+function DeviceBlock({ label, badgeColor, badgeBg, need, needMax, highCase, have, targetAqi, onUpdate }) {
   const [editing, setEditing] = useState(false)
   const [val, setVal] = useState(have)
-  const add = Math.max(0, need - have)
-  const pct = need > 0 ? Math.min(100, (have / need) * 100) : 100
-  const met = have >= need
+  const hasNeed = need !== null && need !== undefined
+  const add = hasNeed ? Math.max(0, need - have) : 0
+  const pct = !hasNeed ? 0 : need > 0 ? Math.min(100, (have / need) * 100) : 100
+  const met = hasNeed && have >= need
 
   function save() {
     const n = parseInt(val, 10)
@@ -107,15 +108,15 @@ function DeviceBlock({ label, badgeColor, badgeBg, need, needMax, have, targetAq
         </div>
         {/* Need */}
         <div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, color: 'var(--text-1)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{need}</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, color: 'var(--text-1)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{hasNeed ? need : '—'}</div>
           <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-3)', marginTop: 2 }}>Needed</div>
         </div>
         {/* Add */}
         <div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: met ? 'var(--aqi-c-good)' : '#6366f1' }}>
-            {met ? '✓' : `+${add}`}
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: !hasNeed ? 'var(--text-3)' : met ? 'var(--aqi-c-good)' : '#6366f1' }}>
+            {!hasNeed ? '—' : met ? '✓' : `+${add}`}
           </div>
-          <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-3)', marginTop: 2 }}>{met ? 'Sufficient' : 'Add More'}</div>
+          <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-3)', marginTop: 2 }}>{!hasNeed ? 'Unavailable' : met ? 'Sufficient' : 'Add More'}</div>
         </div>
       </div>
       {/* Progress bar */}
@@ -124,17 +125,19 @@ function DeviceBlock({ label, badgeColor, badgeBg, need, needMax, have, targetAq
       </div>
       <div style={{
         fontSize: 12, padding: '6px 10px', borderRadius: 7, lineHeight: 1.4,
-        background: met ? 'rgba(5,150,105,.08)' : 'rgba(234,88,12,.08)',
-        color: met ? 'var(--aqi-c-good)' : 'var(--aqi-c-usg)',
-        border: `1px solid ${met ? 'rgba(5,150,105,.2)' : 'rgba(234,88,12,.2)'}`,
+        background: !hasNeed ? 'var(--surface)' : met ? 'rgba(5,150,105,.08)' : 'rgba(234,88,12,.08)',
+        color: !hasNeed ? 'var(--text-3)' : met ? 'var(--aqi-c-good)' : 'var(--aqi-c-usg)',
+        border: `1px solid ${!hasNeed ? 'var(--border)' : met ? 'rgba(5,150,105,.2)' : 'rgba(234,88,12,.2)'}`,
       }}>
-        {met
+        {!hasNeed
+          ? `ML API did not return a reachable count for AQI ${targetAqi}`
+          : met
           ? `✓ ${have} devices sufficient for AQI ${targetAqi} target`
           : `⚠ Deploy ${add} more device${add > 1 ? 's' : ''} to reach AQI ${targetAqi}`}
       </div>
-      {needMax > need && (
+      {hasNeed && needMax > need && (
         <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-          Worst-case forecast: {needMax} devices needed
+          Peak forecast: {needMax} devices{highCase > needMax ? ` (high-case: ${highCase})` : ''}
         </div>
       )}
     </div>
@@ -144,7 +147,7 @@ function DeviceBlock({ label, badgeColor, badgeBg, need, needMax, have, targetAq
 export default function AdminStation() {
   const { device_id } = useParams()
   const navigate = useNavigate()
-  const { theme, setTheme } = useTheme()
+  const { isDark, toggleTheme } = useTheme()
   const [data, setData]   = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -201,9 +204,19 @@ export default function AdminStation() {
   const curInfo  = aqiInfo(current?.aqi)
   const forecasts = hourly?.forecasts ?? []
 
-  // Device requirement — derive from hourly data if available, otherwise 0
-  const req150 = { typical: station?.req150_typical ?? 0, max: station?.req150_max ?? 0 }
-  const req100 = { typical: station?.req100_typical ?? 0, max: station?.req100_max ?? 0 }
+  // Real ML API device requirements returned by GET /api/admin/stations/{device_id}
+  const req150Summary = data?.device_requirement_150?.summary
+  const req100Summary = data?.device_requirement_100?.summary
+  const req150 = {
+    typical:  req150Summary?.typical_devices ?? null,
+    max:      req150Summary?.max_devices_forecast ?? null,
+    highCase: req150Summary?.max_devices_high_case ?? null,
+  }
+  const req100 = {
+    typical:  req100Summary?.typical_devices ?? null,
+    max:      req100Summary?.max_devices_forecast ?? null,
+    highCase: req100Summary?.max_devices_high_case ?? null,
+  }
 
   return (
     <div style={S.page}>
@@ -218,8 +231,8 @@ export default function AdminStation() {
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', background: 'rgba(99,102,241,0.1)', color: '#6366f1', padding: '3px 9px', borderRadius: 20, marginLeft: 4 }}>Admin</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button style={S.iconBtn} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          <button type="button" style={S.iconBtn} onClick={toggleTheme} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button style={{ ...S.iconBtn, fontSize: 12, padding: '6px 12px' }}
             onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('user'); navigate('/login') }}>
@@ -326,12 +339,12 @@ export default function AdminStation() {
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, color: 'var(--text-1)', marginBottom: 14 }}>Device Requirement</div>
             <DeviceBlock
               label="Bangladesh Normal" badgeColor="#ea580c" badgeBg="rgba(234,88,12,.1)"
-              need={req150.typical} needMax={req150.max} have={station?.devices_deployed ?? 0}
+              need={req150.typical} needMax={req150.max} highCase={req150.highCase} have={station?.devices_deployed ?? 0}
               targetAqi={150} onUpdate={handleUpdateDevices}
             />
             <DeviceBlock
               label="WHO Standard" badgeColor="#dc2626" badgeBg="rgba(220,38,38,.1)"
-              need={req100.typical} needMax={req100.max} have={station?.devices_deployed ?? 0}
+              need={req100.typical} needMax={req100.max} highCase={req100.highCase} have={station?.devices_deployed ?? 0}
               targetAqi={100} onUpdate={handleUpdateDevices}
             />
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8, lineHeight: 1.5 }}>

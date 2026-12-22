@@ -16,6 +16,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, manager *middlewares.Manage
 	mux.Handle("GET /api/admin/stations/{device_id}",
 		manager.With(http.HandlerFunc(h.GetStation), h.middlewares.RequireAdmin),
 	)
+	mux.Handle("GET /api/admin/stations/{device_id}/device-requirement",
+		manager.With(http.HandlerFunc(h.GetDeviceRequirement), h.middlewares.RequireAdmin),
+	)
 	mux.Handle("DELETE /api/admin/stations/{device_id}",
 		manager.With(http.HandlerFunc(h.DeleteStation), h.middlewares.RequireAdmin),
 	)
