@@ -35,6 +35,9 @@ type Config struct {
 	MLSensorKey string
 	MLReadKey   string
 
+	// SensorAPIKey is required in the X-API-Key header on POST /api/sensor-data.
+	SensorAPIKey string
+
 	AdminSecret string
 }
 
@@ -163,6 +166,16 @@ func loadConfig() {
 	mlSensorKey := os.Getenv("ML_SENSOR_KEY")
 	mlReadKey   := os.Getenv("ML_READ_KEY")
 
+	// Key devices must send on POST /api/sensor-data. Falls back to the ML
+	// sensor key so existing deployments keep a single shared device key.
+	sensorAPIKey := os.Getenv("SENSOR_API_KEY")
+	if sensorAPIKey == "" {
+		sensorAPIKey = mlSensorKey
+	}
+	if sensorAPIKey == "" {
+		fmt.Println("Warning: SENSOR_API_KEY (or ML_SENSOR_KEY) not set — POST /api/sensor-data will reject all requests")
+	}
+
 	adminSecret := os.Getenv("ADMIN_SECRET")
 	if adminSecret == "" {
 		fmt.Println("ADMIN_SECRET is required!")
@@ -195,6 +208,8 @@ func loadConfig() {
 		MLApiURL:    mlApiURL,
 		MLSensorKey: mlSensorKey,
 		MLReadKey:   mlReadKey,
+
+		SensorAPIKey: sensorAPIKey,
 
 		AdminSecret: adminSecret,
 	}

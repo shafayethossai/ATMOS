@@ -212,7 +212,8 @@ export default function AdminDashboard() {
 
   function handleCreated(station) {
     setShowAdd(false)
-    setStations(prev => [...prev, station].sort((a, b) => a.name.localeCompare(b.name)))
+    setStations(prev => [...prev, station].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')))
+    load() // refresh from server so the new row gets its live AQI
   }
 
   async function handleDelete() {

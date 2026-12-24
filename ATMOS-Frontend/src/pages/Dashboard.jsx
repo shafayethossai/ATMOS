@@ -758,7 +758,7 @@ export default function Dashboard() {
                     color:      daily.basis === 'live_sensor_history' ? '#16a34a' : '#92400e',
                     border:     daily.basis === 'live_sensor_history' ? '1px solid rgba(34,197,94,.25)' : '1px solid rgba(251,191,36,.25)',
                   }}>
-                    {daily.basis === 'live_sensor_history' ? '● Live sensor data' : daily.basis === 'seasonal_only' ? '◐ Seasonal patterns' : '○ No data'}
+                    {daily.basis === 'live_sensor_history' ? '● Recent air-quality data' : daily.basis === 'seasonal_only' ? '◐ Seasonal patterns' : '○ No data'}
                   </span>
                   {daily.history_days_used > 0 && (
                     <span style={{ color: 'var(--text-3)' }}>{daily.history_days_used} days used</span>

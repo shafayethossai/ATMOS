@@ -343,7 +343,7 @@ export default function AdminStation() {
               targetAqi={150} onUpdate={handleUpdateDevices}
             />
             <DeviceBlock
-              label="WHO Standard" badgeColor="#dc2626" badgeBg="rgba(220,38,38,.1)"
+              label="AQI 100 target" badgeColor="#dc2626" badgeBg="rgba(220,38,38,.1)"
               need={req100.typical} needMax={req100.max} highCase={req100.highCase} have={station?.devices_deployed ?? 0}
               targetAqi={100} onUpdate={handleUpdateDevices}
             />

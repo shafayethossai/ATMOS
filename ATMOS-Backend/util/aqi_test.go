@@ -41,3 +41,43 @@ func TestSensorConversionsHandleInvalidVoltages(t *testing.T) {
 		t.Fatalf("O3 conversion = %v, exceeds sensor_readings.o3 precision", value)
 	}
 }
+
+func TestOzoneAQI(t *testing.T) {
+	cases := []struct {
+		ppb  float64
+		want int
+	}{
+		{0, 0},
+		{40, 37},
+		{60, 67},
+		{150, 247},
+		{200, 300},
+		{201, 301}, // no drop above 200 ppb
+		{281, 341}, // reported bug: previously 42 "Good"
+		{600, 500},
+		{700, 500},
+	}
+	for _, c := range cases {
+		if got := interpolateAQI(c.ppb, o3Breakpoints); got != c.want {
+			t.Errorf("O3 %v ppb = %d, want %d", c.ppb, got, c.want)
+		}
+	}
+}
+
+func TestOzoneAQIMonotonic(t *testing.T) {
+	prev := 0
+	for ppb := 0; ppb <= 700; ppb++ {
+		got := interpolateAQI(float64(ppb), o3Breakpoints)
+		if got < prev {
+			t.Fatalf("O3 AQI dropped at %d ppb: %d < %d", ppb, got, prev)
+		}
+		prev = got
+	}
+}
+
+func TestCalculateAQIHighOzoneHazardous(t *testing.T) {
+	r := CalculateAQI(10, 20, 0.5, 281, 10)
+	if r.CriticalPollutant != "O3" || r.AQI != 341 || r.Level != "Hazardous" {
+		t.Fatalf("281 ppb O3: got AQI %d %q critical %q", r.AQI, r.Level, r.CriticalPollutant)
+	}
+}

@@ -11,6 +11,7 @@ const BOUND_LINES = [
 ]
 
 export function AQIChart({ data }) {
+  if (!data || data.length < 2) return <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: 'var(--text-3)' }}>No readings in the last 60 minutes</div>
   const w = 640; const h = 160
   const padL = 36; const padR = 68; const padT = 8; const padB = 22
   const chartW = w - padL - padR

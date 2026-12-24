@@ -53,13 +53,15 @@ var (
 		{15.5, 30.4, 201, 300},
 		{30.5, 50.4, 301, 500},
 	}
+	// O3 (ppb). Rows up to 200 ppb follow the EPA 8-hour table; one row
+	// covers 201–600 ppb as Hazardous, matching the report's section 3.7.
 	o3Breakpoints = []aqiBreakpoint{
 		{0, 54, 0, 50},
 		{55, 70, 51, 100},
 		{71, 85, 101, 150},
 		{86, 105, 151, 200},
 		{106, 200, 201, 300},
-		{405, 604, 301, 500},
+		{201, 600, 301, 500},
 	}
 )
 
@@ -97,7 +99,12 @@ func interpolateAQI(concentration float64, breakpoints []aqiBreakpoint) int {
 		return 0
 	}
 	for _, breakpoint := range breakpoints {
-		if concentration >= breakpoint.concentrationLow && concentration <= breakpoint.concentrationHigh {
+		// A value between two bands (e.g. 204.5 after rounding) belongs to
+		// the upper band's floor rather than falling through to 0.
+		if concentration < breakpoint.concentrationLow {
+			return breakpoint.indexLow
+		}
+		if concentration <= breakpoint.concentrationHigh {
 			index := float64(breakpoint.indexHigh-breakpoint.indexLow)/
 				(breakpoint.concentrationHigh-breakpoint.concentrationLow)*
 				(concentration-breakpoint.concentrationLow) + float64(breakpoint.indexLow)

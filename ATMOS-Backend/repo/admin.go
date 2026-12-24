@@ -1,22 +1,23 @@
 package repo
 
 import (
+	"database/sql"
 	"time"
 
 	"github.com/jmoiron/sqlx"
 )
 
 type AdminStation struct {
-	ID              int64     `db:"id"`
-	Name            string    `db:"name"`
-	DeviceID        string    `db:"device_id"`
-	MLStation       string    `db:"ml_station"`
-	Scenario        string    `db:"scenario"`
-	AreaFt2         float64   `db:"area_ft2"`
-	HeightFt        float64   `db:"height_ft"`
-	CadrCfm         float64   `db:"cadr_cfm"`
-	DevicesDeployed int       `db:"devices_deployed"`
-	CreatedAt       time.Time `db:"created_at"`
+	ID              int64     `db:"id"               json:"id"`
+	Name            string    `db:"name"             json:"name"`
+	DeviceID        string    `db:"device_id"        json:"device_id"`
+	MLStation       string    `db:"ml_station"       json:"ml_station"`
+	Scenario        string    `db:"scenario"         json:"scenario"`
+	AreaFt2         float64   `db:"area_ft2"         json:"area_ft2"`
+	HeightFt        float64   `db:"height_ft"        json:"height_ft"`
+	CadrCfm         float64   `db:"cadr_cfm"         json:"cadr_cfm"`
+	DevicesDeployed int       `db:"devices_deployed" json:"devices_deployed"`
+	CreatedAt       time.Time `db:"created_at"       json:"created_at"`
 }
 
 type CreateStationInput struct {
@@ -79,9 +80,15 @@ func (r *adminRepo) DeleteStation(deviceID string) error {
 }
 
 func (r *adminRepo) UpdateDevicesDeployed(deviceID string, count int) error {
-	_, err := r.db.Exec(
+	res, err := r.db.Exec(
 		`UPDATE admin_stations SET devices_deployed = $1 WHERE device_id = $2`,
 		count, deviceID,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

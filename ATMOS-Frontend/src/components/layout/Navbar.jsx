@@ -5,6 +5,8 @@ import { AtmosLogo } from '../../assets/AtmosLogo'
 import { useTheme } from '../../context/ThemeContext'
 import { fmtTime } from '../../utils/format'
 
+const LIVE_MAX_AGE_MS = 2 * 60 * 1000
+
 function UserMenu() {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
@@ -112,6 +114,8 @@ export function Navbar({ isLoading, lastUpdated, onRefresh, station }) {
     const id = setInterval(() => tick(n => n + 1), 1000)
     return () => clearInterval(id)
   }, [])
+  // A reading older than LIVE_MAX_AGE_MS is shown as the last saved reading, not LIVE.
+  const isLive = lastUpdated && Date.now() - new Date(lastUpdated).getTime() < LIVE_MAX_AGE_MS
 
   return (
     <header style={{
@@ -146,12 +150,15 @@ export function Navbar({ isLoading, lastUpdated, onRefresh, station }) {
         display: 'flex', alignItems: 'center', gap: 6,
         fontFamily: 'var(--font-mono)', fontSize: 12,
       }}>
-        <div className="pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669' }} />
-        <span style={{ color: '#059669', fontWeight: 600 }}>LIVE</span>
+        <div className={isLive ? 'pulse-dot' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', background: isLive ? '#059669' : '#9ca3af' }} />
+        <span style={{ color: isLive ? '#059669' : 'var(--text-2)', fontWeight: 600 }}>{isLive ? 'LIVE' : 'LAST SAVED READING'}</span>
         <span style={{ color: 'var(--text-3)' }}>·</span>
         <span style={{ color: 'var(--text-2)' }}>{station?.id ?? 'UITS-01'}</span>
         <span style={{ color: 'var(--text-3)' }}>·</span>
-        <span style={{ color: 'var(--text-2)' }}>{fmtTime(lastUpdated)}</span>
+        <span style={{ color: 'var(--text-2)' }}>
+          {!isLive && lastUpdated && new Date(lastUpdated).toDateString() !== new Date().toDateString()
+            ? `${new Date(lastUpdated).toLocaleDateString()} ` : ''}{fmtTime(lastUpdated)}
+        </span>
         <button
           onClick={onRefresh}
           style={{

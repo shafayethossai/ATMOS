@@ -1,4 +1,5 @@
 export function Sparkline({ data, dataKey, color, fixedMax, limitVal, limitLabel }) {
+  if (!data || data.length < 2) return <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: 'var(--text-3)' }}>No readings in the last 60 minutes</div>
   const values = data.map(d => Number(d[dataKey]))
   const w = 430; const h = 120
   const padL = 32; const padR = 52; const padT = 8; const padB = 20

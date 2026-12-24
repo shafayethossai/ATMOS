@@ -30,7 +30,10 @@ export async function updateDevicesDeployed(deviceId, count) {
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ devices_deployed: count }),
   })
-  if (!res.ok) throw new Error('Failed to update devices')
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.error || 'Failed to update devices')
+  }
   return res.json()
 }
 

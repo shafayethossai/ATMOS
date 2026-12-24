@@ -32,8 +32,8 @@ Version 2 (next): Device → Backend → PostgreSQL
 | 5 | `/api/v1/device-requirement` | GET | `READ_KEY` | Backend sync job every 30 min |
 
 **API Keys:**
-- `SENSOR_KEY` = `atmos-sensor-key-2026` → header: `X-API-Key`
-- `READ_KEY` = `atmos-read-key-2026` → header: `X-API-Key`
+- `SENSOR_KEY` = `<SENSOR_KEY — set in env, not here>` → header: `X-API-Key`
+- `READ_KEY` = `<READ_KEY — set in env, not here>` → header: `X-API-Key`
 
 ---
 
@@ -65,7 +65,7 @@ Receives sensor readings from the device, validates them, and stores in ML model
 **Request:**
 ```json
 POST /api/v1/readings
-X-API-Key: atmos-sensor-key-2026
+X-API-Key: <SENSOR_KEY — set in env, not here>
 
 {
   "device_id": "device1",
@@ -110,7 +110,7 @@ Returns current AQI and forecasts for the next 1, 3, and 6 hours. Needs at least
 **Request:**
 ```bash
 GET /api/v1/forecast/hourly?device_id=device1&location=Tungi
-X-API-Key: atmos-read-key-2026
+X-API-Key: <READ_KEY — set in env, not here>
 ```
 
 **Response (enough data — 25+ hours of readings):**
@@ -200,7 +200,7 @@ Returns a 30-day AQI forecast with low/high uncertainty bands.
 **Request:**
 ```bash
 GET /api/v1/forecast/daily?device_id=device1&location=Tungi&days=30
-X-API-Key: atmos-read-key-2026
+X-API-Key: <READ_KEY — set in env, not here>
 ```
 
 **Response:**
@@ -246,7 +246,7 @@ Calculates how many air purifiers are needed per day for the next 30 days based 
 **Request:**
 ```bash
 GET /api/v1/device-requirement?device_id=device1&location=Tungi&scenario=indoor_normal&target_aqi=100&hours=24&area_ft2=700&height_ft=10&cadr_cfm=120
-X-API-Key: atmos-read-key-2026
+X-API-Key: <READ_KEY — set in env, not here>
 ```
 
 **Query parameters:**
@@ -439,8 +439,8 @@ CMD ["python", "serve.py"]
 **Secrets added to GitHub repo:**
 - `AZURE_WEBAPP_PUBLISH_PROFILE` — Azure credentials (downloaded from App Service → Overview → Download publish profile)
 - `ATMOS_BUNDLE_GDRIVE_ID` = `1fZ67lbHcm0bQnydEwdBz8XO6vPwygkTB`
-- `SENSOR_KEY` = `atmos-sensor-key-2026`
-- `READ_KEY` = `atmos-read-key-2026`
+- `SENSOR_KEY` = `<SENSOR_KEY — set in env, not here>`
+- `READ_KEY` = `<READ_KEY — set in env, not here>`
 
 #### Step 2.6 — Fix: DailyForecasterCity Class ✅
 
@@ -477,8 +477,8 @@ https://atmos-ml-api-e8a4ameghchmhwbp.centralindia-01.azurewebsites.net
 ```
 
 **API Keys:**
-- Sensor key: `atmos-sensor-key-2026` (header: `X-API-Key`)
-- Read key: `atmos-read-key-2026` (header: `X-API-Key`)
+- Sensor key: `<SENSOR_KEY — set in env, not here>` (header: `X-API-Key`)
+- Read key: `<READ_KEY — set in env, not here>` (header: `X-API-Key`)
 
 ---
 
@@ -489,8 +489,8 @@ https://atmos-ml-api-e8a4ameghchmhwbp.centralindia-01.azurewebsites.net
 Add to `.env`:
 ```
 ML_API_URL=https://atmos-ml-api-e8a4ameghchmhwbp.centralindia-01.azurewebsites.net
-ML_SENSOR_KEY=atmos-sensor-key-2026
-ML_READ_KEY=atmos-read-key-2026
+ML_SENSOR_KEY=<SENSOR_KEY — set in env, not here>
+ML_READ_KEY=<READ_KEY — set in env, not here>
 ```
 
 Add to `config/config.go`:
@@ -732,7 +732,7 @@ All routes protected by `RequireAdmin` middleware.
 
 **Solution:** Hidden `/admin/register` page with a server-side secret code.
 
-- Added `ADMIN_SECRET=atmos-admin-2026` to `.env` and `config/config.go`
+- Added `ADMIN_SECRET=<ADMIN_SECRET — set in env, not here>` to `.env` and `config/config.go`
 - Created `POST /api/auth/admin/register` endpoint — validates `admin_secret` field against config, creates user with `is_admin=true` in one INSERT
 - Created `ATMOS-Frontend/src/pages/AdminRegister.jsx` — form with Name, Email, Password, Confirm Password, Admin Secret Code fields
 - Route added at `/admin/register` (no link to it anywhere — URL is kept private)
@@ -870,7 +870,7 @@ Frontend shows forecast labeled "Bashundhara"
 Admins are created via the **hidden registration page** (not public signup):
 1. Go to `/admin/register` (URL is not linked anywhere)
 2. Fill in name, email, password
-3. Enter Admin Secret Code: `atmos-admin-2026` (from `.env`)
+3. Enter Admin Secret Code: `<ADMIN_SECRET — set in env, not here>` (from `.env`)
 4. Account is created with `is_admin = true` and redirected to `/admin`
 
 Or directly in PostgreSQL (for existing accounts):
@@ -1147,7 +1147,7 @@ Full CRUD for admin stations:
 
 **Why:** No public admin signup — admins shouldn't enter through normal user flow.
 
-- `ADMIN_SECRET=atmos-admin-2026` added to `.env` and `config/config.go`
+- `ADMIN_SECRET=<ADMIN_SECRET — set in env, not here>` added to `.env` and `config/config.go`
 - `POST /api/auth/admin/register` — validates secret, creates user with `is_admin=true`
 - `AdminRegister.jsx` at route `/admin/register` (hidden URL, not linked anywhere)
 
@@ -1176,7 +1176,7 @@ Key design decisions:
 ### Where to Start Next Session
 
 1. **Run the backend** — restart so new routes and config are live
-2. **Create admin account** — go to `/admin/register`, enter secret `atmos-admin-2026`
+2. **Create admin account** — go to `/admin/register`, enter secret `<ADMIN_SECRET — set in env, not here>`
 3. **Test full flow** — add a station, click it, verify hourly + daily forecast loads from cache
 4. **Seed real stations** — once real device IDs are known, INSERT into `admin_stations`
 

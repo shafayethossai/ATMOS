@@ -155,13 +155,6 @@ export default function Profile() {
   const initials = name ? name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'SU'
   const mlStation = getMLStation(location)
 
-  const STATS = [
-    { label: 'DAYS MONITORED', value: '47',  sub: 'Since device setup' },
-    { label: 'AVG AQI · OCT',  value: '148', sub: 'Sensitive Groups range', color: '#FF7E00' },
-    { label: 'BEST DAY',       value: '62',  sub: 'Oct 3 · Moderate',       color: '#22c55e' },
-    { label: 'PURIFIER SESSIONS', value: '23', sub: 'Total cycles logged' },
-  ]
-
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg)', overflow: 'hidden' }}>
 
@@ -231,24 +224,8 @@ export default function Profile() {
                   ⬡ {mlStation} Station · ML Forecast
                 </span>
               )}
-              <span style={{ fontSize: 9, fontFamily: 'var(--font-mono)', fontWeight: 600, padding: '3px 10px', borderRadius: 20, letterSpacing: '0.05em', background: 'var(--surface-2)', color: 'var(--text-3)', border: '1px solid var(--border)' }}>
-                Member since Jan 2026
-              </span>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Stats strip */}
-      <div style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-        <div style={{ maxWidth: 760, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
-          {STATS.map((s, i) => (
-            <div key={s.label} style={{ padding: '16px 20px', borderRight: i < 3 ? '1px solid var(--border)' : 'none' }}>
-              <div style={{ fontSize: 9, fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-3)', letterSpacing: '0.08em' }}>{s.label}</div>
-              <div style={{ fontSize: 26, fontWeight: 700, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: s.color ?? 'var(--text-1)', lineHeight: 1.2, marginTop: 4 }}>{s.value}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 3 }}>{s.sub}</div>
-            </div>
-          ))}
         </div>
       </div>
 

@@ -316,20 +316,34 @@ func (h *Handler) UpdateDevices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		DevicesDeployed int `json:"devices_deployed"`
+		DevicesDeployed *int `json:"devices_deployed"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		util.SendError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if body.DevicesDeployed == nil {
+		util.SendError(w, http.StatusBadRequest, "devices_deployed is required")
+		return
+	}
+	if *body.DevicesDeployed < 0 || *body.DevicesDeployed > maxDevicesDeployed {
+		util.SendError(w, http.StatusBadRequest, "devices_deployed must be between 0 and 10000")
+		return
+	}
 
-	if err := h.adminRepo.UpdateDevicesDeployed(deviceID, body.DevicesDeployed); err != nil {
+	if err := h.adminRepo.UpdateDevicesDeployed(deviceID, *body.DevicesDeployed); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			util.SendError(w, http.StatusNotFound, "station not found")
+			return
+		}
 		util.SendError(w, http.StatusInternalServerError, "failed to update devices")
 		return
 	}
 
 	util.SendData(w, http.StatusOK, map[string]any{"ok": true})
 }
+
+const maxDevicesDeployed = 10000
 
 var validMLStations = map[string]bool{"Dhaka": true, "Azimpur": true, "Paltan": true, "Tungi": true}
 var validScenarios  = map[string]bool{
@@ -363,6 +377,10 @@ func (h *Handler) CreateStation(w http.ResponseWriter, r *http.Request) {
 	if input.AreaFt2 <= 0   { input.AreaFt2 = 2000 }
 	if input.HeightFt <= 0  { input.HeightFt = 12 }
 	if input.CadrCfm <= 0   { input.CadrCfm = 120 }
+	if input.DevicesDeployed < 0 || input.DevicesDeployed > maxDevicesDeployed {
+		util.SendError(w, http.StatusBadRequest, "devices_deployed must be between 0 and 10000")
+		return
+	}
 
 	station, err := h.adminRepo.CreateStation(input)
 	if err != nil {
